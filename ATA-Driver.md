@@ -2,6 +2,18 @@ My initial goal was to get a few of the simple ATA READ commands implemented in 
 
 With ATA READ/WRITE MULTIPLE commands data is transferred to/from the device in blocks, not sectors. Upon startup/reset a device can be configured with a default number of sectors per block. During an interrupt service for a data request, the DRQ status bit is set and the host must read/write a single data block (again, not sector.) The number of sectors per block can be configured withe the SET MULTIPLE MODE command. I believe my issues revolve around properly acknowledging an interrupt for a data block in a give MULTIPLE request. So I would issue the READ MULTIPLE command, receive and interrupt and process the first data block, but from that point on I wouldn't receive any interrupts. So, last night through frustration I was moving some things around when finally I got the READ MULTIPLE command to read multiple blocks (at 1 sector/block) with interrupts firing. However, looking at the code I am trying to understand why this works now when it didn't before.
 
+## ATA PIO data-in command protocol
+
+I am working on a basic ATA driver for my project OS and my goal is to implement interrupt driven programmed IO (PIO) first, and then try DMA after. I've had problems with consecutive interrupts on certain commands, particularly PIO data-in commands. I was hoping we could get agreement on what this protocol actually means. I am looking at this at the perspective of an interrupt driven implementation, as I think it is important to understand.
+
+[b]PIO data-in protocol[/b]
+
+The data-in protocol defines that when a host writes a data-in command, and a device is selected with nIEN=0, the host shall enter the INTRQ_wait state.  From there, the shall wait for INTRQ to be asserted. At this point I would expect to have an ISR configured which is aware of the impending data transfer and has proper data structures in place (initialized before the data-in command.)
+
+Once the INTRQ is asserted, the host should enter a Check_Status state. During Check_Status, the host waits for BSY to clear and DRQ to be set. Having said that, I would think an ISR should temporarily clear CPU interrupts ("cli"), and then check the Alternate Status register (which doesn't clear processor interrupts) to make sure or wait for BSY to clear and DRQ to set. Once that is done, you transfer a single [i]block[/i] of data. A block can be a number of sectors, which from what I've read can be configured on most devices with the SET MULTIPLE MODE command. Most people use inline assembly to transfer the data words, but I've use a for loop in C to get a quick implementation going.
+
+The ATA spec states that if a host has read the DRQ block and all data for command has not been transferred (we have more blocks to go), and if nIEN is clear, that we should return to the INTRQ_wait state for another interrupt to let us know when we can transfer the next block. If this was the last block, simple return to Host_idle state.
+
 ## Initialization
 
 The first step taken is to issue the ATA SET MULTIPLE MODE command to defined the number of sectors to be transferred per block.
