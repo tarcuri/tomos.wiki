@@ -28,7 +28,6 @@ The problem is that if I don't clear the interrupt by reading the STATUS registe
 
 Before the ISR gets executed, I issue a READ MULTIPLE command.
 
-    asm("cli");
     current_disk_request = dr;
 
     unsigned char status = ata_alt_status(0);
@@ -46,9 +45,7 @@ Before the ISR gets executed, I issue a READ MULTIPLE command.
 
     __outb(ata_cmd_reg | ATA_CMD_R_COMMAND, ATA_READ_MULTIPLE);
 
-    asm ("sti");
-
-I really don't like disabling CPU interrupts, but until I figure out the nuances of the nIEN bit this will have to do. From there it just enters a loop probing the disk request structure waiting for the ISR to fill its buffer.
+From there it just enters a loop probing the disk request structure waiting for the ISR to fill its buffer.
 
 ## ISR
 
