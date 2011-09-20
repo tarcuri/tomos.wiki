@@ -1,3 +1,9 @@
+## Goals
+
+1. Get basic system calls implemented 
+2. Continue to create OS toolchain including newlib 
+3. Flesh out the PCI and ATA drivers
+
 ## Module Status
 ### ATA driver
 Currently the ATA driver can successfully read multiple sectors using the PIO data-in command protocol with interrupts. Next I need to implement a write command along with various other diagnostic commands before I can finalize an interface for it and integrate it more into the system.
