@@ -62,7 +62,7 @@ From there we get a pointer to our current write location in the buffer and read
 
      current_disk_request->blocks_complete += ((i*2)/DISK_BLOCK_SIZE);
 
-Through some printf's I noticed that DRQ is clear after reading a block (as it should be.) If there is another block to be transferred, we clear nIEN (again this seems to be required), send EOI to both PICs and then execute `sti` and wait for the next interrupt. If after reading a block our request is complete, we update the disk request and read the STATUS register. Without reading the STATUS register, another interrupt fires even though we read SECTOR_COUNT sectors. I don't know why this is, but reading the STATUS register clears that interrupt and allows us to return and continue on. Note: after completion the ISR exits in the same way:
+Through some printf's I noticed that DRQ is clear after reading a block (as it should be.) If there is another block to be transferred, we clear nIEN (again this seems to be required), send EOI to both PICs and then execute `sti` and wait for the next interrupt. If after reading a block our request is complete, we update the disk request and read the STATUS register. Without reading the STATUS register, another interrupt fires even though we read SECTOR_COUNT sectors. Now, after looking back at the ATA spec, section 6.3 states that the device shall enter the interrupt pending state when any command except a PIO data-int command completes successfully. READ MULTIPLE is a PIO data-in command so I am confused as to why I get the final interrupt (and need to read STATUS to clear it.) Note: after completion the ISR exits in the same way:
 
     __outb(ata_ctrl_reg | ATA_CTRL_R_DEVICE, 0x00);
     __outb(PIC_MASTER_CMD_PORT, PIC_EOI);
