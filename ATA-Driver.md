@@ -24,6 +24,8 @@ Now here is where it gets interesting. SET MULTIPLE MODE is a ATA non-data comma
 
 The problem is that if I don't clear the interrupt by reading the STATUS register it never goes away. That is, the interrupt keeps firing. In my ISR I send the EOI to both the master and slave PICs before executing an `sti` instruction and returning from the ISR. I guess what this implies is that the proper way to service an ATA interrupt is to handle its specifics first (r/w data, etc) and then read the STATUS register to sort of acknowledge the interrupt. I do a similar thing when issuing the IDENTIFY DEVICE command
 
+## READ MULTIPLE
+
 Before the ISR gets executed, I issue a READ MULTIPLE command.
 
     asm("cli");
@@ -47,6 +49,8 @@ Before the ISR gets executed, I issue a READ MULTIPLE command.
     asm ("sti");
 
 I really don't like disabling CPU interrupts, but until I figure out the nuances of the nIEN bit this will have to do. From there it just enters a loop probing the disk request structure waiting for the ISR to fill its buffer.
+
+## ISR
 
 Now something else happens in the ISR when we receive the first interrupt. After executing `cli`, I found (through trial + error) that I don't receive successive interrupts unless I first set the nIEN bit here at the beginning of the ISR. There are probably other factors at play, but comment this single line and interrupts won't continue to fire.
 
