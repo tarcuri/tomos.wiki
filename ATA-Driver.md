@@ -11,12 +11,65 @@ The first step taken is to issue the ATA SET MULTIPLE MODE command to defined th
 
     // set the sector multiple
     // write SECTOR COUNT only when BUSY and DRQ are clear
-    if ((ata_alt_status(5) & (ATA_STATUS_BUSY | ATA_STATUS_DRQ)) == 0)
-      __outb(ata_cmd_reg | ATA_CMD_R_SECTOR_COUNT, 1);
-    else
-      c_printf("Unable to write SECTOR COUNT register (0x%x)\n", ata_alt_status(0));
-
+    __outb(ata_cmd_reg | ATA_CMD_R_SECTOR_COUNT, 1);
     __outb(ata_cmd_reg | ATA_CMD_R_COMMAND, ATA_SET_MULTIPLE);
 
-    if (ata_alt_status(0) & ATA_STATUS_ERROR)
-      c_printf("ERROR: ATA SET MULTIPLE\n");
+Now here is where it gets interesting. SET MULTIPLE MODE is a ATA non-data command. You issue the command, and if interrupts are enabled, you simply wait for busy to clear and return from the ISR. In this case, I just read the STATUS register to clear the pending interrupt (at this point processor interrupts are still off) and then clear the nIEN bit in the control register.
+
+    // clear pending interrupt
+    __inb(ata_cmd_reg | ATA_CMD_R_STATUS);
+
+    // clear nIEN
+    __outb(ata_ctrl_reg | ATA_CTRL_R_DEVICE, 0x0);
+
+The problem is that if I don't clear the interrupt by reading the STATUS register it never goes away. That is, the interrupt keeps firing. In my ISR I send the EOI to both the master and slave PICs before executing an `sti` instruction and returning from the ISR. I guess what this implies is that the proper way to service an ATA interrupt is to handle its specifics first (r/w data, etc) and then read the STATUS register to sort of acknowledge the interrupt. I do a similar thing when issuing the IDENTIFY DEVICE command
+
+Before the ISR gets executed, I issue a READ MULTIPLE command.
+
+    asm("cli");
+    current_disk_request = dr;
+
+    unsigned char status = ata_alt_status(0);
+    while ((status & ATA_STATUS_BUSY) || !(status & ATA_STATUS_READY))
+      status = ata_alt_status(0);
+
+    // inputs
+    __outb(ata_cmd_reg | ATA_CMD_R_DEVICE, ATA_DEV_LBA_BIT | ATA_PRI_CHANNEL
+                     | ((dr->lba >> 24) & 0xF));
+
+    __outb(ata_cmd_reg | ATA_CMD_R_SECTOR_COUNT, dr->num_blocks);
+    __outb(ata_cmd_reg | ATA_CMD_R_LBA_LOW, dr->lba & 0xFF);
+    __outb(ata_cmd_reg | ATA_CMD_R_LBA_MID, (dr->lba >> 8) & 0xFF);
+    __outb(ata_cmd_reg | ATA_CMD_R_LBA_HIGH, (dr->lba >> 16) & 0xFF);
+
+    __outb(ata_cmd_reg | ATA_CMD_R_COMMAND, ATA_READ_MULTIPLE);
+
+    asm ("sti");
+
+I really don't like disabling CPU interrupts, but until I figure out the nuances of the nIEN bit this will have to do. From there it just enters a loop probing the disk request structure waiting for the ISR to fill its buffer.
+
+Now something else happens in the ISR when we receive the first interrupt. After executing `cli`, I found (through trial + error) that I don't receive successive interrupts unless I first set the nIEN bit here at the beginning of the ISR. There are probably other factors at play, but comment this single line and interrupts won't continue to fire.
+
+    asm("cli");
+    __outb(ata_ctrl_reg | ATA_CTRL_R_DEVICE, ATA_DEV_CONTROL_nIEN);
+
+From there we get a pointer to our current write location in the buffer and read in a data block.
+
+     int i;
+     for (i = 0; i <  DISK_BLOCK_SIZE/2; ++i)
+          *buf++ = __inw(ata_cmd_reg | ATA_CMD_R_DATA);
+
+     current_disk_request->blocks_complete += ((i*2)/DISK_BLOCK_SIZE);
+
+Through some printf's I noticed that DRQ is clear after reading a block (as it should be.) If there is another block to be transferred, we clear nIEN (again this seems to be required), send EOI to both PICs and then execute `sti` and wait for the next interrupt. If after reading a block our request is complete, we update the disk request and read the STATUS register. Without reading the STATUS register, another interrupt fires even though we read SECTOR_COUNT sectors. I don't know why this is, but reading the STATUS register clears that interrupt and allows us to return and continue on. Note: after completion the ISR exits in the same way:
+
+    __outb(ata_ctrl_reg | ATA_CTRL_R_DEVICE, 0x00);
+    __outb(PIC_MASTER_CMD_PORT, PIC_EOI);
+    __outb(PIC_SLAVE_CMD_PORT, PIC_EOI);
+
+    asm("sti");
+
+## Questions
+
+What is the proper way to handle an ATA interrupt? After initially reading the documentation I thought that sending an EOI to the PICs was enough. When I expect more data (i.e. only some of the requested blocks have been read) I can just send the EOIs and wait for the next interrupt. However, when I've read all the data and don't expect any more interrupts I need to read the STATUS register to clear the pending one. One would think that if that was the case, that all interrupts would be handled the same way (by reading the STATUS register), but if I read it before all my blocks have been transferred no more interrupts arrive and I wait forever for the next interrupt.
+
