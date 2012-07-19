@@ -42,3 +42,7 @@ The GRUB multiboot information structure (`multiboot_info_t`) is defined by `mul
 
 `void kernel(void *mbd, uint32_t magic, uint32_t other);`
 
+Once the kernel enables interrupts and the basic console system for IO, the memory management module is initialized. The first step in initialization is to process the GRUB multiboot structure passed to the kernel, and then to the memory manager via `mm_init(void *mbd, int print)`.
+
+`mm_grub_multiboot` iterates through a list of memory maps defined by GRUB in `memory_map_t`. For each memory map we check the type field. If it is `0x01` it is identified as conventional RAM, else it is RESERVED. The main purpose of thise now is to establish a memory ceiling, as declared in *mm.h*: `unsigned int _memory_ceiling`.
+
