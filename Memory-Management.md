@@ -46,3 +46,7 @@ Once the kernel enables interrupts and the basic console system for IO, the memo
 
 `mm_grub_multiboot` iterates through a list of memory maps defined by GRUB in `memory_map_t`. For each memory map we check the type field. If it is `0x01` it is identified as conventional RAM, else it is RESERVED. The main purpose of thise now is to establish a memory ceiling, as declared in *mm.h*: `unsigned int _memory_ceiling`.
 
+After the memory maps are printed out `mm_init` finishes by defining kernel size variables and memory limits. An empty bitmap is defined and it returns with 0 frames allocated.
+
+The other three functions currently defined are `mm_get_free_frame`, `mm_alloc_frame`, and `mm_free_frame`.
+
