@@ -36,7 +36,7 @@ A page table entry (PTE) is selected using the physical address:
     2-11 : are bits 12-21 of the linear address
     0-1  : are 0
 
-###Physical Address
+##Physical Address
 
 A PTE maps a 4KB page, the final physical address is computed as follows:
 
