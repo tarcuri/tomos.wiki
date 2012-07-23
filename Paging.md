@@ -18,5 +18,32 @@ The paging directory contains up 1024 page directory entries. A page directory e
     1    : R - read/write
     0    : P - present
 
+A page directory entry (PDE) is selected using using the physical address:
+
+    32-39: all 0
+    12-31: are from CR3
+    2-11 : are bits 22-31 of the linear address
+    0-1  : are 0
+
+Therefore each PDE controls access to a 4MB region of linear address space.
+
 ##Page Table
+
+A page table entry (PTE) is selected using the physical address:
+
+    32-39: all 0
+    12-31: are from the PDE
+    2-11 : are bits 12-21 of the linear address
+    0-1  : are 0
+
+###Physical Address
+
+A PTE maps a 4KB page, the final physical address is computed as follows:
+
+    32-39: all 0
+    12-31: are from the PTE
+    0-11 : are from the original linear address
+
+Therefore the first 12 bits of the original linear address calculate an offset into the selected page.
+
 
