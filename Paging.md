@@ -46,4 +46,6 @@ A PTE maps a 4KB page, the final physical address is computed as follows:
 
 Therefore the first 12 bits of the original linear address calculate an offset into the selected page.
 
+![x86 32-bit Paging](http://blogs.msdn.com/cfs-filesystemfile.ashx/__key/communityserver-blogs-components-weblogfiles/00-00-01-46-66/7673.32bit_2D00_addr.png)
+
 
