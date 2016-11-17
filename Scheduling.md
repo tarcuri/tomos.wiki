@@ -1,0 +1,1 @@
+A simple fair scheduling algorithm can be implemented by created a queue (or multiple queues to implement priority) for each user in the system. The scheduler can then iterate over all the users' queues.
